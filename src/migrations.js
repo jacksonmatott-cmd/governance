@@ -1,5 +1,5 @@
 // Generated from immutable migrations/*.sql by npm run build:migrations.
-export const migrationVersion = "e05614033c9551e8ff9dc03ccfce43bc4b4cc2deddc19514dbf63bf6f0e5c85f";
+export const migrationVersion = "d23176dc1c65267ead0a963923dce82e624fba07db3ae308f3993edd2f80535c";
 export const migrations = [
   {
     "name": "0001_schema.sql",
@@ -74,6 +74,12 @@ export const migrations = [
     "statements": [
       "ALTER TABLE users ADD COLUMN electoral_officer INTEGER NOT NULL DEFAULT 0 CHECK(electoral_officer IN (0,1))",
       "UPDATE users SET electoral_officer=1 WHERE username='xKaelz' COLLATE NOCASE"
+    ]
+  },
+  {
+    "name": "0004_installation_secrets.sql",
+    "statements": [
+      "CREATE TABLE installation_secrets (\n name TEXT PRIMARY KEY,\n value TEXT NOT NULL,\n created_at TEXT NOT NULL\n)"
     ]
   }
 ];

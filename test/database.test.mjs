@@ -16,13 +16,13 @@ test('the public portal initializes an empty bound database without a manual mig
   const data=await response.json();assert.equal(data.pages.length,17);assert.equal(data.forms.length,11);assert.equal(data.threads.length,3);assert.equal(data.setup,true);
   assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM users').get().n,0);
   assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM terms').get().n,0);
-  assert.deepEqual(db.raw.prepare('SELECT name FROM d1_migrations ORDER BY name').all().map(r=>r.name),['0001_schema.sql','0002_founding_content.sql','0003_electoral_officers.sql']);
+  assert.deepEqual(db.raw.prepare('SELECT name FROM d1_migrations ORDER BY name').all().map(r=>r.name),['0001_schema.sql','0002_founding_content.sql','0003_electoral_officers.sql','0004_installation_secrets.sql']);
   // A fresh Worker instance can load the same database without reseeding it.
   assert.equal((await bootstrap({DB:binding(db)})).status,200);
   assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM threads').get().n,3);
   // Automatic table creation must never bypass private owner provisioning.
   const register=await worker.fetch(new Request('https://government.test/api/auth/register',{method:'POST',headers:{'Origin':'https://government.test','Content-Type':'application/json'},body:JSON.stringify({username:'xKaelz',mc_name:'xKaelz',password:'a-test-password'})}),{DB:db});
-  assert.equal(register.status,503);
+  assert.equal(register.status,403);
  }finally{db.close();}
 });
 
@@ -48,7 +48,7 @@ test('automatic setup preserves edited pages, settings, accounts, confidential r
   assert.equal(db.raw.prepare("SELECT ends_at FROM terms WHERE id='existing-term'").get().ends_at,'2027-04-01T00:00:00.000Z');
   assert.equal(db.raw.prepare("SELECT answers FROM requests WHERE id='private-request'").get().answers,'{"details":"Keep this private"}');
   assert.equal(db.raw.prepare("SELECT voter_key FROM ballots WHERE id='existing-ballot'").get().voter_key,'existing-pseudonym');
-  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM d1_migrations').get().n,3);
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM d1_migrations').get().n,4);
  }finally{db.close();}
 });
 

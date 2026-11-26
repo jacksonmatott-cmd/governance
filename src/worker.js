@@ -1,17 +1,17 @@
 import {forms, departments} from './content.js';
 import {ensureDatabase} from './database.js';
+import {sha,safeEqual,ownerKeyAccepted,resolveBallotSecret,InstallationError} from './installation.js';
+export {sha,safeEqual} from './installation.js';
 
 const encoder = new TextEncoder();
 const now = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
 const random = (size=32) => [...crypto.getRandomValues(new Uint8Array(size))].map(v=>v.toString(16).padStart(2,'0')).join('');
-export const sha = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(v)))].map(v=>v.toString(16).padStart(2,'0')).join('');
 export async function passwordHash(password,salt) {
  const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:encoder.encode(salt),iterations:100000,hash:'SHA-256'},key,256);
  return [...new Uint8Array(bits)].map(v=>v.toString(16).padStart(2,'0')).join('');
 }
-export function safeEqual(a,b) { if(typeof a!=='string'||typeof b!=='string') return false; let x=a.length^b.length; for(let i=0;i<Math.max(a.length,b.length);i++)x|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return x===0; }
 export function addMonths(iso,months) {
  const d=new Date(iso),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString();
@@ -114,6 +114,7 @@ async function api(req,env){
  const url=new URL(req.url),path=url.pathname,method=req.method;
  if(!env.DB)fail(503,'Database binding is missing. Run npm run setup to finish deployment.');
  await ensureDatabase(env.DB);
+ env={...env,BALLOT_SECRET:await resolveBallotSecret(env)};
  let u=await userFromRequest(env,req),body={};
  if(method!=='GET'&&method!=='HEAD'){
    if(req.headers.get('origin')!==url.origin)fail(403,'This action must be submitted from this website.');
@@ -135,12 +136,11 @@ async function api(req,env){
  }
  if(method==='GET'&&path==='/api/me')return result({user:publicUser(u)});
  if(method==='POST'&&path==='/api/auth/register'){
-   if(!env.BALLOT_SECRET||!env.BOOTSTRAP_TOKEN)fail(503,'The operator must configure the two setup secrets first.');
    await rate(env,req,'register',6);
    const username=text(body.username,'Username',3,24);if(!/^[a-zA-Z0-9_]+$/.test(username))fail(400,'Use letters, digits, or underscores in your username.');
    const mc=text(body.mc_name,'Minecraft name',3,16);if(!/^[a-zA-Z0-9_]+$/.test(mc))fail(400,'Enter a Java Minecraft name. Bedrock linking requires a staff-reviewed Java-compatible account alias.');
    const reserved=username.toLowerCase()==='xkaelz';
-   if(reserved&&!safeEqual(await sha(String(body.setup_key||'')),await sha(env.BOOTSTRAP_TOKEN)))fail(403,'xKaelz is reserved. Enter your private owner setup key.');
+   if(reserved&&!await ownerKeyAccepted(env,body.setup_key))fail(403,'xKaelz is reserved. Enter your private owner setup key.');
    password(body.password);const salt=random(16),recovery=random(24),uid=id(),start=now();
    const ops=[stmt(env,'INSERT INTO users (id,username,password_hash,salt,recovery_hash,mc_name,verification_code,site_role,electoral_officer,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',uid,reserved?'xKaelz':username,await passwordHash(body.password,salt),salt,await sha(recovery),mc,random(6),reserved?'admin':'resident',reserved?1:0,start)];
    if(reserved)ops.push(stmt(env,'INSERT INTO terms VALUES (?,?,?,?,?,?,NULL)',id(),uid,'governor',start,addMonths(start,5),'Founding appointment'),audit(env,{username:'xKaelz'},'founding_governor','xKaelz','Initial five-calendar-month term created.'));
@@ -333,7 +333,7 @@ async function api(req,env){
 export default {async fetch(req,env){
  let response;
  try{if(!new URL(req.url).pathname.startsWith('/api/'))return env.ASSETS.fetch(req);response=await api(req,env);}
- catch(e){if(e instanceof HttpError)response=result({error:e.message},e.status);else{console.error('Government API failure',e.message);response=result({error:'The service could not complete this action. Please try again.'},503);}}
+ catch(e){if(e instanceof HttpError||e instanceof InstallationError)response=result({error:e.message},e.status);else{console.error('Government API failure',e.message);response=result({error:'The service could not complete this action. Please try again.'},503);}}
  const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','same-origin');headers.set('X-Frame-Options','DENY');
  return new Response(response.body,{status:response.status,headers});
 }};
