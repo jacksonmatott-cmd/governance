@@ -1,4 +1,5 @@
 import {forms, departments} from './content.js';
+import {ensureDatabase} from './database.js';
 
 const encoder = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -112,6 +113,7 @@ async function getRequest(env,rid,u){
 async function api(req,env){
  const url=new URL(req.url),path=url.pathname,method=req.method;
  if(!env.DB)fail(503,'Database binding is missing. Run npm run setup to finish deployment.');
+ await ensureDatabase(env.DB);
  let u=await userFromRequest(env,req),body={};
  if(method!=='GET'&&method!=='HEAD'){
    if(req.headers.get('origin')!==url.origin)fail(403,'This action must be submitted from this website.');
@@ -331,7 +333,7 @@ async function api(req,env){
 export default {async fetch(req,env){
  let response;
  try{if(!new URL(req.url).pathname.startsWith('/api/'))return env.ASSETS.fetch(req);response=await api(req,env);}
- catch(e){if(e instanceof HttpError)response=result({error:e.message},e.status);else{console.error('Government API failure',e.message);const missing=/no such table/.test(e.message);response=result({error:missing?'Database setup is incomplete. Apply the database migrations.':'The service could not complete this action. Please try again.'},503);}}
+ catch(e){if(e instanceof HttpError)response=result({error:e.message},e.status);else{console.error('Government API failure',e.message);response=result({error:'The service could not complete this action. Please try again.'},503);}}
  const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','same-origin');headers.set('X-Frame-Options','DENY');
  return new Response(response.body,{status:response.status,headers});
 }};

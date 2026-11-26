@@ -16,10 +16,18 @@ A complete Minecraft government portal for **jacksonmatott-cmd/governance**. Ori
 - Public forums with six categories, search, pagination, replies, official-only notices, pin/lock/hide controls, private reports, and moderator review.
 - Public treasury ledger, public activity register, print-friendly laws, responsive navigation, keyboard access, session authentication, CSRF protection, and rate limits. No paid service, email delivery, external fonts, or analytics are required.
 
+## Database setup on first load
+
+The Worker automatically creates missing database tables and starter content on the first API request. You do not need to run a separate migration command after importing this repository into Cloudflare. The setup runs in a transaction, preserves existing accounts, requests, votes, terms, settings, and edited pages, and records the original migration names so Wrangler does not reapply them later.
+
+If an earlier deployment showed **“Database setup is incomplete. Apply the database migrations.”**, deploy the latest `main` commit to the **same Worker and existing DB binding**, then reload. Do not delete or replace the database. If GitHub automatic deployments are enabled, this fix deploys with the new commit; otherwise use the Worker’s build/redeploy control.
+
+The database binding must be named `DB`. Private production secrets `BOOTSTRAP_TOKEN` and `BALLOT_SECRET` are still required for registration and elections; automatic table creation never grants someone the reserved xKaelz account.
+
 ## Publish on Cloudflare from Windows
 
 1. Download this repository (**Code → Download ZIP**) and extract it. Install [Node.js 22.13 or newer](https://nodejs.org/) if needed. Node 24 is recommended for local development.
-2. Double-click **Setup-Windows.bat**. It installs dependencies, opens Cloudflare sign-in, creates a D1 database, applies migrations, configures secrets, and publishes the Worker. On your **first setup**, answer **y** when asked to configure secrets and save the private owner setup key shown. Keep the Cloudflare account on **Workers Free**.
+2. Double-click **Setup-Windows.bat**. It installs dependencies, opens Cloudflare sign-in, creates a D1 database, configures secrets, and publishes the Worker. The first page load initializes its tables automatically. On your **first setup**, answer **y** when asked to configure secrets and save the private owner setup key shown. Keep the Cloudflare account on **Workers Free**.
 3. Open the Worker URL printed at completion. Choose **Create account**, use the exact username **xKaelz**, expand the owner setup section, and enter your saved setup key. Choose your own password and save the separate account recovery code.
 
 The command-line equivalent is:
@@ -40,7 +48,7 @@ After first setup, commit the updated `wrangler.jsonc` containing the real datab
 | Repository / production branch | `jacksonmatott-cmd/governance` / `main` |
 | Root directory | repository root |
 | Build command | `npm ci` |
-| Deploy command | `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy` |
+| Deploy command | `npx wrangler deploy` |
 | Worker name | `governance` |
 | Database binding | `DB` → the existing `governance-db` |
 
@@ -94,9 +102,9 @@ npx wrangler deploy --dry-run
 
 Local preview: `http://localhost:3000`. **Start-Local-Windows.bat** runs the same preview. The local-only owner setup key is `local-development-owner-key`. Local SQLite state lives in ignored `.wrangler/dev.sqlite`; it is entirely separate from production D1. The preview’s fixed test secrets are never deployed to the Worker.
 
-Tests exercise real SQL migrations and the API’s role checks, private-record isolation, CSRF enforcement, UUID uniqueness, citizenship, forums, calendar-month terms, nomination/vote/certification timing, receipt privacy, duplicate-vote prevention, tie handling, recovery-code rotation, and officer access outside a Governor term. CI runs the same tests and a Worker bundle check.
+Tests cover empty-database first load, partial setup recovery, safe initialization with existing records, atomic rollback/retry, concurrent initialization, real SQL migrations, and the API’s role checks, private-record isolation, CSRF enforcement, UUID uniqueness, citizenship, forums, calendar-month terms, nomination/vote/certification timing, receipt privacy, duplicate-vote prevention, tie handling, recovery-code rotation, and officer access outside a Governor term. CI runs the same tests and a Worker bundle check.
 
-See [SECURITY.md](SECURITY.md) for operational details. Do not edit applied migrations; add a new numbered migration for future updates. `src/content.js` is the seed source for a fresh install; **Admin Portal edits update the live database**, not GitHub. Do not regenerate seed migrations against an already deployed database.
+See [SECURITY.md](SECURITY.md) for operational details. Do not edit applied migrations; add a new numbered migration for future updates. `src/content.js` is the seed source for a fresh install; **Admin Portal edits update the live database**, not GitHub. Do not regenerate seed migrations against an already deployed database. After adding a new numbered migration, run `npm run build:migrations` to update the tracked runtime bundle; `npm run check` rejects stale bundles.
 
 ## Inspiration
 

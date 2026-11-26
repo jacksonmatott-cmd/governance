@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "node --check src/worker.js && node --check public/app.js && node --check scripts/setup.mjs",
+    "check": "node --check src/worker.js && node --check public/app.js && node --check scripts/setup.mjs && node scripts/build-migrations.mjs --check",
+    "build:migrations": "node scripts/build-migrations.mjs",
     "setup": "node scripts/setup.mjs",
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 migrations apply DB --local",

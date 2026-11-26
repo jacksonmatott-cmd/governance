@@ -16,7 +16,7 @@ try{
    await run(['d1','create','governance-db','--binding','DB','--update-config']);
  }
  // Create the Worker before setting its secrets. Requests remain disabled until
- // migrations and secrets have both been configured.
+ // secrets have been configured. The first API request creates missing tables.
  await run(['deploy']);
  console.log('\nIf a previous setup already configured these secrets, answer no. Never rotate BALLOT_SECRET during or after an election: it protects duplicate-vote checks.');
  const setSecrets=(await rl.question('Configure first-time owner and ballot secrets? [y/N] ')).trim().toLowerCase()==='y';
@@ -27,7 +27,6 @@ try{
    await run(['secret','put','BOOTSTRAP_TOKEN'],ownerKey);
    await run(['secret','put','BALLOT_SECRET'],randomBytes(32).toString('hex'));
  }else console.log('Existing secrets will be kept. First-time setup needs both BOOTSTRAP_TOKEN and BALLOT_SECRET before registration works.');
- await run(['d1','migrations','apply','DB','--remote']);
  await run(['deploy']);
  console.log('\nSetup complete. Open the Worker URL printed above, create xKaelz with your private owner setup key, and save your account recovery code.\nCommit only wrangler.jsonc’s real database ID to GitHub before enabling automatic Worker deployments from this repository.\n');
 }catch(e){console.error('\n'+e.message);process.exitCode=1;}finally{rl.close();}

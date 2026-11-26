@@ -1,10 +1,10 @@
 // Local development/test adapter only. Production uses Cloudflare D1.
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-export function database(path=':memory:') {
+export function database(path=':memory:',options={}) {
  const db=new DatabaseSync(path);db.exec('PRAGMA foreign_keys=ON;');
  db.exec('CREATE TABLE IF NOT EXISTS local_migrations(name TEXT PRIMARY KEY);');
- for(const name of readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).sort()){
+ for(const name of options.migrate===false?[]:readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).sort()){
    if(db.prepare('SELECT name FROM local_migrations WHERE name=?').get(name))continue;
    db.exec('BEGIN');try{db.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));db.prepare('INSERT INTO local_migrations VALUES (?)').run(name);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
  }
