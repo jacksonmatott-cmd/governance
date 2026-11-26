@@ -1,0 +1,12 @@
+import http from 'node:http';
+import {readFile,stat,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import worker from '../src/worker.js';
+import {database} from './sqlite.mjs';
+await mkdir('.wrangler',{recursive:true});
+const db=database('.wrangler/dev.sqlite'),root=resolve('public');
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json'};
+const env={DB:db,BOOTSTRAP_TOKEN:process.env.LOCAL_OWNER_KEY||'local-development-owner-key',BALLOT_SECRET:'local-development-ballot-secret-never-for-production',ASSETS:{async fetch(req){let path;try{path=resolve(root,'.'+decodeURIComponent(new URL(req.url).pathname));}catch{return new Response('Bad path',{status:400});}if(path!==root&&!path.startsWith(root+sep))return new Response('Forbidden',{status:403});try{if(!(await stat(path)).isFile())throw Error();}catch{path=resolve(root,'index.html');}return new Response(await readFile(path),{headers:{'Content-Type':mime[extname(path)]||'application/octet-stream','X-Content-Type-Options':'nosniff'}});}}};
+const args=process.argv.slice(2),portArg=args.indexOf('--port');
+const port=Number(portArg>=0?args[portArg+1]:process.env.PORT||3000);
+http.createServer(async(incoming,outgoing)=>{try{const headers=new Headers();for(const[k,v]of Object.entries(incoming.headers))if(v)headers.set(k,Array.isArray(v)?v.join(','):v);const origin=`http://${incoming.headers.host}`;const body=['GET','HEAD'].includes(incoming.method)?undefined:incoming;const req=new Request(origin+incoming.url,{method:incoming.method,headers,body,duplex:'half'});const res=await worker.fetch(req,env);outgoing.writeHead(res.status,Object.fromEntries(res.headers));outgoing.end(Buffer.from(await res.arrayBuffer()));}catch{outgoing.writeHead(500);outgoing.end('Local preview failed.');}}).listen(port,'0.0.0.0',()=>console.log(`Local preview ready on port ${port}. Development owner setup key: local-development-owner-key (local only).`));
