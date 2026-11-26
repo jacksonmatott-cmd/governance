@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import {ensureDatabase} from '../src/database.js';
-import {ownerKeyAccepted,resolveBallotSecret,sha} from '../src/installation.js';
+import {ownerKeyHash,ownerKeyAccepted,resolveBallotSecret,sha} from '../src/installation.js';
 import {database} from '../scripts/sqlite.mjs';
 
 const wrapped=db=>({prepare(sql){return db.prepare(sql);},batch(ops){return db.batch(ops);}});
@@ -15,8 +15,14 @@ test('owner verification accepts the original value against a one-way verifier, 
  assert.equal(await ownerKeyAccepted(env,hash),false);
  assert.equal(await ownerKeyAccepted(env,'a-wrong-owner-key'),false);
  assert.equal(await ownerKeyAccepted(env,undefined),false);
- await assert.rejects(ownerKeyAccepted({},key),/owner key is not configured/);
+ assert.equal(await ownerKeyAccepted({},key),false);
  assert.equal(await ownerKeyAccepted({BOOTSTRAP_TOKEN:'legacy-private-key'},'legacy-private-key'),true);
+});
+
+test('the bundled owner verifier needs no configuration and cannot itself be used as the setup code',async()=>{
+ assert.match(ownerKeyHash,/^[a-f0-9]{64}$/);
+ assert.equal(await ownerKeyAccepted({},ownerKeyHash),false);
+ assert.equal(await ownerKeyAccepted({},'an-incorrect-setup-code'),false);
 });
 
 test('accounts and reserved owner registration work without two Cloudflare setup secrets',async()=>{

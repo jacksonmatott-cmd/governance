@@ -13,7 +13,7 @@ try{
    await run(['d1','create','governance-db','--binding','DB','--update-config']);
  }
  // The Worker creates missing tables and its private ballot key on first load.
- // Owner registration checks private Worker owner-key configuration.
+ // Owner registration checks the bundled verifier of the privately supplied key.
  await run(['deploy']);
- console.log('\nSetup complete. Open the Worker URL printed above, create xKaelz with your original privately supplied owner setup key, and save your account recovery code.\nThe ballot key is generated and stored privately on first load. Configure the owner key privately as BOOTSTRAP_TOKEN or its SHA-256 verifier as BOOTSTRAP_TOKEN_HASH. A manual BALLOT_SECRET is not required.\nCommit only wrangler.jsonc’s real database ID to GitHub before enabling automatic Worker deployments from this repository.\n');
+ console.log('\nSetup complete. Open the Worker URL printed above, create xKaelz with your original privately supplied owner setup key, and save your account recovery code.\nThe owner verifier is included and the ballot key is generated privately on first load. No manual setup-secret variables are required.\nCommit only wrangler.jsonc’s real database ID to GitHub before enabling automatic Worker deployments from this repository.\n');
 }catch(e){console.error('\n'+e.message);process.exitCode=1;}

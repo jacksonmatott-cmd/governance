@@ -7,7 +7,7 @@ A complete Minecraft government portal for **jacksonmatott-cmd/governance**. Ori
 ## Included
 
 - A Governor with **exactly five real-life calendar months per term** and **unlimited consecutive and nonconsecutive reelection**. Month-end dates clamp to the final day of the destination month. Term expiration removes elected editing authority on the server.
-- **xKaelz** is reserved for you. You create the account yourself using your private owner setup key. Its value or SHA-256 verifier stays in private Worker configuration. Registration starts one founding five-month Governor term; later terms require election results.
+- **xKaelz** is reserved for you. You create the account yourself using your privately supplied owner setup key. Its SHA-256 verifier is bundled in the server code with your authorization; the original key is not included. Registration starts one founding five-month Governor term; later terms require election results.
 - **Electoral Officers**, appointed or removed **only by xKaelz**, whether Governor or not. xKaelz is permanently one. Officers can administer elections, edit pages and site details, moderate forums, and review confidential government applications and Minecraft identity records. Passwords, recovery codes, and individual ballot choices are never available in their portal views.
 - A five-seat Assembly with two-month terms, public referendums (majority or two-thirds), candidate platforms, approval review, frozen electoral rolls, final ballots, receipt checks, concealed live totals, and computed certification. Governor voting uses a single choice with a Reopen nominations option. Assembly uses approval voting for up to five candidates.
 - A Constitution, Electoral Code, criminal/civil codes, ethics, budgets, property and planning, transparency, forum rules, privacy, citizen guide, and six department pages: **17 editable pages** with public revision history and conflict detection.
@@ -22,7 +22,7 @@ The Worker automatically creates missing database tables and starter content on 
 
 If an earlier deployment showed **“Database setup is incomplete. Apply the database migrations.”**, deploy the latest `main` commit to the **same Worker and existing DB binding**, then reload. Do not delete or replace the database. If GitHub automatic deployments are enabled, this fix deploys with the new commit; otherwise use the Worker’s build/redeploy control.
 
-The database binding must be named `DB`. The ballot secret is configured automatically. Owner registration checks the private BOOTSTRAP_TOKEN value or BOOTSTRAP_TOKEN_HASH verifier in Worker configuration. A separate cryptographically random ballot secret is generated once and saved in a private database table. The private ballot key and configured owner verifier are never returned to the browser. Existing `BOOTSTRAP_TOKEN` and `BALLOT_SECRET` configurations remain supported.
+The database binding must be named `DB`. No manual setup-secret variables are required for this server. Owner registration checks the bundled SHA-256 verifier of the owner’s privately supplied code, and the ballot secret is generated automatically. A separate cryptographically random ballot secret is generated once and saved in a private database table. The private ballot key and configured owner verifier are never returned to the browser. Existing `BOOTSTRAP_TOKEN` and `BALLOT_SECRET` configurations remain supported.
 
 ## Publish on Cloudflare from Windows
 
@@ -52,7 +52,7 @@ After first setup, commit the updated `wrangler.jsonc` containing the real datab
 | Worker name | `governance` |
 | Database binding | `DB` → the existing `governance-db` |
 
-Keep the same Worker and database so account data and domain routing remain intact. Neither the original owner key nor a user-specific verifier is included in this public repository. Automatically generated ballot secrets stay in the private D1 installation table. Optional Cloudflare secrets stay in the Worker. A custom domain is optional; the free `workers.dev` address works. Cloudflare account sign-in and initial resource setup must be completed by the account owner. Publishing source to GitHub does not deploy to Cloudflare by itself.
+Keep the same Worker and database so account data and domain routing remain intact. The owner-approved SHA-256 verifier is included in this repository. The original owner key is not included. Automatically generated ballot secrets stay in the private D1 installation table. Optional Cloudflare secrets stay in the Worker. A custom domain is optional; the free `workers.dev` address works. Cloudflare account sign-in and initial resource setup must be completed by the account owner. Publishing source to GitHub does not deploy to Cloudflare by itself.
 
 ### Free plan limits
 
@@ -104,7 +104,7 @@ Local preview: `http://localhost:3000`. **Start-Local-Windows.bat** runs the sam
 
 Tests cover empty-database first load, partial setup recovery, safe initialization with existing records, atomic rollback/retry, concurrent initialization, real SQL migrations, and the API’s role checks, private-record isolation, CSRF enforcement, UUID uniqueness, citizenship, forums, calendar-month terms, nomination/vote/certification timing, receipt privacy, duplicate-vote prevention, tie handling, recovery-code rotation, and officer access outside a Governor term. CI runs the same tests and a Worker bundle check.
 
-Owner setup requires one private setting: `BOOTSTRAP_TOKEN` with your original private code, or `BOOTSTRAP_TOKEN_HASH` with its SHA-256 hexadecimal hash. In both cases, enter the original code when creating xKaelz. The application generates its separate ballot key automatically; no manual `BALLOT_SECRET` is required for a fresh installation.
+Enter the owner’s original privately supplied code when creating xKaelz. Do not enter the published hash. This server needs no manual owner or ballot secret settings. Optional private `BOOTSTRAP_TOKEN` and `BOOTSTRAP_TOKEN_HASH` values remain supported as additional setup keys for compatibility. To revoke the bundled setup code for another installation, replace `ownerKeyHash` in `src/installation.js` and redeploy. The application generates its separate ballot key automatically.
 
 See [SECURITY.md](SECURITY.md) for operational details. Do not edit applied migrations; add a new numbered migration for future updates. `src/content.js` is the seed source for a fresh install; **Admin Portal edits update the live database**, not GitHub. Do not regenerate seed migrations against an already deployed database. After adding a new numbered migration, run `npm run build:migrations` to update the tracked runtime bundle; `npm run check` rejects stale bundles.
 
